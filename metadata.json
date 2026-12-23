@@ -1,0 +1,6 @@
+{
+  "name": "AI Effectiveness Dashboard",
+  "description": "Track adoption, productivity, task quality, satisfaction, and cost efficiency of AI tools across teams and use cases.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

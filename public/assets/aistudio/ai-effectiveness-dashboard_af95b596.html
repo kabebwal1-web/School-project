@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Effectiveness Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1c2333; --muted: #6b7280;
+    --border: #e3e6eb; --accent: #4f46e5; --accent2: #10b981; --warn: #f59e0b;
+    --bad: #ef4444; --grid: #eceef2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --card: #181e2d; --text: #e8ebf2; --muted: #96a0b5;
+      --border: #272f42; --accent: #818cf8; --accent2: #34d399; --warn: #fbbf24;
+      --bad: #f87171; --grid: #222a3b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+  .filters { display: flex; gap: 12px; flex-wrap: wrap; }
+  label { display: flex; flex-direction: column; font-size: .75rem; color: var(--muted); gap: 4px; }
+  select {
+    padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: .9rem;
+  }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .kpi .label { font-size: .8rem; color: var(--muted); }
+  .kpi .value { font-size: 1.8rem; font-weight: 700; margin: 4px 0; }
+  .delta { font-size: .8rem; font-weight: 600; }
+  .up { color: var(--accent2); } .down { color: var(--bad); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  .legend { display: flex; gap: 14px; font-size: .78rem; color: var(--muted); margin-bottom: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .bar-row { display: grid; grid-template-columns: 95px 1fr 56px; align-items: center; gap: 10px; margin: 9px 0; font-size: .85rem; }
+  .bar-track { background: var(--grid); border-radius: 6px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; background: var(--accent); transition: width .4s; }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { color: var(--text); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill { padding: 2px 8px; border-radius: 99px; font-size: .75rem; font-weight: 600; }
+  .pill.good { background: rgba(16,185,129,.15); color: var(--accent2); }
+  .pill.mid { background: rgba(245,158,11,.15); color: var(--warn); }
+  .pill.low { background: rgba(239,68,68,.15); color: var(--bad); }
+  .tableWrap { overflow-x: auto; }
+  footer { color: var(--muted); font-size: .78rem; margin-top: 18px; }
+  #tip {
+    position: fixed; pointer-events: none; background: var(--text); color: var(--bg);
+    padding: 6px 9px; border-radius: 6px; font-size: .78rem; opacity: 0; transition: opacity .1s; z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AI Effectiveness Dashboard</h1>
+      <div class="sub">Adoption, productivity and quality of AI tools across teams (sample data)</div>
+    </div>
+    <div class="filters">
+      <label>Time range
+        <select id="range">
+          <option value="4">Last 4 weeks</option>
+          <option value="12" selected>Last 12 weeks</option>
+          <option value="26">Last 26 weeks</option>
+        </select>
+      </label>
+      <label>Team
+        <select id="team"></select>
+      </label>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Weekly AI-assisted tasks</h2>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--accent)"></span>Tasks completed</span>
+        <span><span class="dot" style="background:var(--accent2)"></span>Active users</span>
+      </div>
+      <div id="lineChart"></div>
+    </div>
+    <div class="card">
+      <h2>Hours saved by team</h2>
+      <div id="bars"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Use-case performance</h2>
+    <div class="tableWrap">
+      <table id="table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Replace the <code>TEAMS</code> and <code>USE_CASES</code> data in the script with your real metrics. Values shown are illustrative.</footer>
+</div>
+<div id="tip"></div>
+
+<script>
+/* ---------- Sample data (replace with real data) ---------- */
+const TOTAL_WEEKS = 26;
+const TEAMS = {
+  Engineering: { headcount: 120, adopt: 0.58, growth: 0.012, success: 0.86, minSaved: 22, csat: 4.4, cost: 0.9 },
+  Support:     { headcount: 90,  adopt: 0.45, growth: 0.016, success: 0.81, minSaved: 15, csat: 4.1, cost: 0.5 },
+  Marketing:   { headcount: 40,  adopt: 0.50, growth: 0.014, success: 0.78, minSaved: 25, csat: 4.2, cost: 0.7 },
+  Sales:       { headcount: 70,  adopt: 0.35, growth: 0.018, success: 0.74, minSaved: 12, csat: 3.9, cost: 0.6 },
+  Finance:     { headcount: 30,  adopt: 0.28, growth: 0.010, success: 0.83, minSaved: 30, csat: 4.0, cost: 1.1 },
+  HR:          { headcount: 20,  adopt: 0.30, growth: 0.011, success: 0.79, minSaved: 18, csat: 4.3, cost: 0.6 }
+};
+const USE_CASES = [
+  { name: "Code generation & review", tasks: 5200, success: 0.87, minSaved: 24, csat: 4.5, cost: 1.0 },
+  { name: "Customer reply drafting",  tasks: 4100, success: 0.82, minSaved: 11, csat: 4.1, cost: 0.4 },
+  { name: "Document summarization",   tasks: 3600, success: 0.90, minSaved: 14, csat: 4.4, cost: 0.5 },
+  { name: "Content writing",          tasks: 2400, success: 0.76, minSaved: 28, csat: 4.0, cost: 0.8 },
+  { name: "Data analysis",            tasks: 1500, success: 0.72, minSaved: 35, csat: 3.9, cost: 1.3 },
+  { name: "Meeting notes",            tasks: 1900, success: 0.91, minSaved: 9,  csat: 4.6, cost: 0.3 }
+];
+
+/* Deterministic pseudo-random so the sample data stays stable */
+function rng(seed) { return () => (seed = (seed * 9301 + 49297) % 233280) / 233280; }
+const weekly = {};   // weekly[team] = [{week, users, tasks, success, hours, cost, csat}, ...]
+Object.entries(TEAMS).forEach(([name, t], idx) => {
+  const r = rng(idx * 97 + 13);
+  weekly[name] = Array.from({ length: TOTAL_WEEKS }, (_, w) => {
+    const adoption = Math.min(0.95, t.adopt + t.growth * w) * (0.96 + r() * 0.08);
+    const users = Math.round(t.headcount * adoption);
+    const tasks = Math.round(users * (7 + r() * 3 + w * 0.08));
+    const success = Math.min(0.98, t.success + w * 0.0012 + (r() - 0.5) * 0.03);
+    return {
+      week: w, users, tasks, success,
+      hours: tasks * success * t.minSaved / 60,
+      cost: tasks * t.cost / 10,
+      csat: Math.min(5, t.csat + (r() - 0.5) * 0.2)
+    };
+  });
+});
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : Math.round(n).toString();
+const pct = n => (n * 100).toFixed(1) + "%";
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+
+function selectedTeams() {
+  const t = $("#team").value;
+  return t === "All teams" ? Object.keys(TEAMS) : [t];
+}
+
+/* Aggregate weekly rows across selected teams for a window of weeks */
+function aggregate(teams, from, to) {
+  const out = [];
+  for (let w = from; w < to; w++) {
+    const rows = teams.map(t => weekly[t][w]);
+    const tasks = sum(rows, r => r.tasks);
+    out.push({
+      week: w,
+      users: sum(rows, r => r.users),
+      tasks,
+      success: sum(rows, r => r.success * r.tasks) / tasks,
+      hours: sum(rows, r => r.hours),
+      cost: sum(rows, r => r.cost),
+      csat: sum(rows, r => r.csat * r.tasks) / tasks
+    });
+  }
+  return out;
+}
+
+/* ---------- Rendering ---------- */
+function renderKPIs(teams, n) {
+  const cur = aggregate(teams, TOTAL_WEEKS - n, TOTAL_WEEKS);
+  const prev = aggregate(teams, Math.max(0, TOTAL_WEEKS - 2 * n), TOTAL_WEEKS - n);
+  const headcount = sum(teams, t => TEAMS[t].headcount);
+  const avg = (a, f) => a.length ? sum(a, f) / a.length : 0;
+
+  const metric = (a) => ({
+    adoption: avg(a, r => r.users) / headcount,
+    hours: sum(a, r => r.hours),
+    success: sum(a, r => r.success * r.tasks) / sum(a, r => r.tasks),
+    csat: sum(a, r => r.csat * r.tasks) / sum(a, r => r.tasks),
+    cpt: sum(a, r => r.cost) / sum(a, r => r.tasks)
+  });
+  const c = metric(cur), p = prev.length ? metric(prev) : null;
+
+  const cards = [
+    { label: "Adoption rate", value: pct(c.adoption), d: p && (c.adoption - p.adoption) * 100, unit: " pts", good: 1 },
+    { label: "Hours saved", value: fmt(c.hours), d: p && (c.hours / p.hours - 1) * 100, unit: "%", good: 1 },
+    { label: "Task success rate", value: pct(c.success), d: p && (c.success - p.success) * 100, unit: " pts", good: 1 },
+    { label: "Satisfaction (CSAT)", value: c.csat.toFixed(2) + " / 5", d: p && (c.csat - p.csat), unit: "", good: 1, dec: 2 },
+    { label: "Cost per task", value: "$" + c.cpt.toFixed(2), d: p && (c.cpt / p.cpt - 1) * 100, unit: "%", good: -1 }
+  ];
+  $("#kpis").innerHTML = cards.map(k => {
+    let delta = '<span class="delta" style="color:var(--muted)">no prior period</span>';
+    if (k.d !== null && k.d !== undefined && p) {
+      const good = k.d * k.good >= 0;
+      const arrow = k.d >= 0 ? "▲" : "▼";
+      delta = `<span class="delta ${good ? "up" : "down"}">${arrow} ${Math.abs(k.d).toFixed(k.dec ?? 1)}${k.unit} vs prior</span>`;
+    }
+    return `<div class="card kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div>${delta}</div>`;
+  }).join("");
+}
+
+function renderLine(teams, n) {
+  const data = aggregate(teams, TOTAL_WEEKS - n, TOTAL_WEEKS);
+  const W = 560, H = 260, m = { l: 44, r: 44, t: 12, b: 28 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const maxT = Math.max(...data.map(d => d.tasks)) * 1.1;
+  const maxU = Math.max(...data.map(d => d.users)) * 1.1;
+  const x = i => m.l + (data.length === 1 ? iw / 2 : i * iw / (data.length - 1));
+  const yT = v => m.t + ih - v / maxT * ih;
+  const yU = v => m.t + ih - v / maxU * ih;
+  const path = (f, y) => data.map((d, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(f(d)).toFixed(1)).join(" ");
+
+  let g = "";
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + ih * i / 4;
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/>`;
+    g += `<text x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${fmt(maxT * (1 - i / 4))}</text>`;
+    g += `<text x="${W - m.r + 6}" y="${yy + 4}">${fmt(maxU * (1 - i / 4))}</text>`;
+  }
+  const step = Math.ceil(data.length / 8);
+  data.forEach((d, i) => {
+    if (i % step === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">W${d.week + 1}</text>`;
+  });
+  const dots = data.map((d, i) =>
+    `<circle cx="${x(i)}" cy="${yT(d.tasks)}" r="9" fill="transparent" data-tip="Week ${d.week + 1}: ${d.tasks.toLocaleString()} tasks, ${d.users} active users"/>`
+  ).join("");
+
+  $("#lineChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly tasks and active users">
+    ${g}
+    <path d="${path(d => d.tasks, yT)}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    <path d="${path(d => d.users, yU)}" fill="none" stroke="var(--accent2)" stroke-width="2.5" stroke-dasharray="5 4"/>
+    ${dots}</svg>`;
+}
+
+function renderBars(n) {
+  const rows = Object.keys(TEAMS).map(t => ({
+    team: t, hours: sum(aggregate([t], TOTAL_WEEKS - n, TOTAL_WEEKS), r => r.hours)
+  })).sort((a, b) => b.hours - a.hours);
+  const max = rows[0].hours;
+  const sel = $("#team").value;
+  $("#bars").innerHTML = rows.map(r => `
+    <div class="bar-row" style="${sel !== "All teams" && sel !== r.team ? "opacity:.4" : ""}">
+      <span>${r.team}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(r.hours / max * 100).toFixed(1)}%"></div></div>
+      <span class="bar-val">${fmt(r.hours)}h</span>
+    </div>`).join("");
+}
+
+/* Use-case table (sortable) */
+let sortKey = "tasks", sortDir = -1;
+const COLS = [
+  { key: "name", label: "Use case" },
+  { key: "tasks", label: "Tasks", num: true, f: v => v.toLocaleString() },
+  { key: "success", label: "Success", num: true, f: pct },
+  { key: "minSaved", label: "Min saved / task", num: true, f: v => v },
+  { key: "csat", label: "CSAT", num: true, f: v => v.toFixed(1) },
+  { key: "cost", label: "Cost / task", num: true, f: v => "$" + v.toFixed(2) },
+  { key: "roi", label: "Value rating" }
+];
+function roi(u) {           // simple heuristic: value of time saved vs cost (assume $0.8 per minute saved)
+  return (u.minSaved * u.success * 0.8) / u.cost;
+}
+function renderTable(n) {
+  const scale = n / 12;      // scale volumes with the chosen window
+  const rows = USE_CASES.map(u => ({ ...u, tasks: Math.round(u.tasks * scale), roi: roi(u) }));
+  rows.sort((a, b) => (typeof a[sortKey] === "string" ? a[sortKey].localeCompare(b[sortKey]) : a[sortKey] - b[sortKey]) * sortDir);
+  $("#table thead").innerHTML = "<tr>" + COLS.map(c =>
+    `<th class="${c.num ? "num" : ""}" data-key="${c.key}">${c.label}${sortKey === c.key ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  $("#table tbody").innerHTML = rows.map(u => {
+    const cls = u.roi > 15 ? "good" : u.roi > 8 ? "mid" : "low";
+    const lbl = u.roi > 15 ? "High" : u.roi > 8 ? "Medium" : "Low";
+    return `<tr><td>${u.name}</td>` + COLS.slice(1, 6).map(c => `<td class="num">${c.f(u[c.key])}</td>`).join("") +
+      `<td><span class="pill ${cls}">${lbl}</span></td></tr>`;
+  }).join("");
+}
+
+function render() {
+  const n = +$("#range").value, teams = selectedTeams();
+  renderKPIs(teams, n);
+  renderLine(teams, n);
+  renderBars(n);
+  renderTable(n);
+}
+
+/* ---------- Init ---------- */
+$("#team").innerHTML = ["All teams", ...Object.keys(TEAMS)].map(t => `<option>${t}</option>`).join("");
+$("#range").addEventListener("change", render);
+$("#team").addEventListener("change", render);
+$("#table").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th) return;
+  const k = th.dataset.key;
+  sortDir = sortKey === k ? -sortDir : -1; sortKey = k;
+  renderTable(+$("#range").value);
+});
+
+const tip = $("#tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (t) {
+    tip.textContent = t.dataset.tip;
+    tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px";
+    tip.style.opacity = 1;
+  } else tip.style.opacity = 0;
+});
+
+render();
+</script>
+</body>
+</html>
